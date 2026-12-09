@@ -1,19 +1,26 @@
 # 🧠 T3 Code Context Window Plugin
 
-![Node.js >= 22.5](https://img.shields.io/badge/Node.js-%3E%3D22.5-339933?logo=node.js&logoColor=white)
-![Zero Dependencies](https://img.shields.io/badge/dependencies-0-blue)
-![Platform Windows](https://img.shields.io/badge/platform-Windows-0078D6?logo=windows&logoColor=white)
-![Reversible Patch](https://img.shields.io/badge/patch-100%25%20reversible-brightgreen)
+<p align="center">
+  <b>🇬🇧 English</b> &nbsp;|&nbsp; <a href="./README.ru.md">🇷🇺 Русский</a>
+</p>
 
-Удобный плагин для **T3 Code**, который показывает заполненность контекстного окна прямо в чате и умеет **автоматически сжимать сессию (`/compact`) на любом заданном вами пороге токенов** (`100K`, `200K`, `150 000` и т.д.).
+<p align="center">
+  <img src="https://img.shields.io/badge/Node.js-%3E%3D22.5-339933?logo=node.js&logoColor=white" alt="Node.js >= 22.5" />
+  <img src="https://img.shields.io/badge/dependencies-0-blue" alt="Zero Dependencies" />
+  <img src="https://img.shields.io/badge/platform-Windows-0078D6?logo=windows&logoColor=white" alt="Windows" />
+  <img src="https://img.shields.io/badge/patch-100%25%20reversible-brightgreen" alt="100% Reversible Patch" />
+  <img src="https://img.shields.io/badge/license-MIT-lightgrey" alt="MIT License" />
+</p>
 
-Работает со всеми провайдерами в T3 Code: **Antigravity (Gemini)**, **Codex (GPT)**, **Claude**, **OpenCode**.
+A lightweight, native-feeling plugin for **T3 Code** that shows your live **context window usage** directly inside the chat UI — and adds **custom-threshold Auto-Compact** so sessions automatically run `/compact` at any token limit you choose (`100K`, `200K`, `150,000`, etc.).
+
+Works across all T3 Code providers: **Antigravity (Gemini)**, **Codex (GPT)**, **Claude**, and **OpenCode**.
 
 ---
 
-## 👀 Как это выглядит
+## 👀 Preview
 
-Внизу рядом с полем ввода (или в шапке / плавающей кнопкой — выбираете сами) появляется аккуратная пилюля:
+A sleek progress pill sits right next to your composer controls (or in the header / as a draggable floating pill):
 
 ```text
 ╭───────────────────────────────────╮
@@ -21,115 +28,121 @@
 ╰───────────────────────────────────╯
 ```
 
-По клику открывается подробный инспектор:
+Click the pill to open the **Context Inspector**:
 
 ```text
 ╭──────────────────────────────────────────╮
-│ Контекстное окно                    19%  │
+│ Context Window                      19%  │
 │ Antigravity · gemini-4-neon              │
 │ ████░░░░░░░░░│░░░░░░░░░░░░░░░░░░░░░░░░░  │
 │                                          │
-│ [ Использовано ] [ Осталось ] [ Лимит  ] │
-│ [   200 885    ] [ 847 691  ] [ 1.05M  ] │
+│ [    Used    ] [ Remaining ] [  Limit ]  │
+│ [   200,885  ] [  847,691  ] [  1.05M ]  │
 │ ──────────────────────────────────────── │
-│ Авто-компакт сессии          [Вкл·200K]  │
+│ Auto-Compact Session         [On · 200K] │
 │ [100K] [150K] [200K] [300K] [500K]       │
-│ [ 200K                  ] [ Задать ]     │
+│ [ 200K                  ] [  Set   ]     │
 │ ──────────────────────────────────────── │
-│ Детализация токенов · История ходов      │
-│ Позиция: [Композер | Шапка | Плавающий]  │
-│ Формат:  [Всё      |   %   | Токены   ]  │
-│ Alt+Shift+C       [Сжать сейчас]   [↻]   │
+│ Token Breakdown · Turn History Chart     │
+│ Position: [Composer | Header | Floating] │
+│ Format:   [All      |   %    | Tokens  ] │
+│ Alt+Shift+C       [Compact now]    [↻]   │
 ╰──────────────────────────────────────────╯
 ```
 
 ---
 
-## ✨ Что умеет плагин
+## ✨ Features
 
-- **Всегда на виду** — компактный индикатор с кольцом прогресса и цветовой подсветкой:
-  - обычный до `75%`, жёлтый `75–84%`, оранжевый `85–91%`, красный `≥ 92%`.
-- **Авто-компакт на любом числе токенов**:
-  - Готовые кнопки `100K`, `150K`, `200K`, `300K`, `500K` или свой ввод (`120k`, `250к`, `180 000`, `1.5m`).
-  - **Не ломает ответ модели**: если агент сейчас печатает, плагин спокойно дождётся конца ответа и только потом запустит сжатие.
-  - **3 секунды на отмену**: перед запуском показывает обратный отсчёт (`⚡3с`) и кнопку **«Отмена»**, чтобы не сжать старый тред случайно.
-  - **Защита от зацикливания**: не спамит `/compact` повторно, если контекст не уменьшился.
-- **Кнопка «Сжать сейчас»** — ручной запуск штатного `/compact` в один клик.
-- **Подробная статистика** — точные токены, разбивка `Input / Cached / Output / Reasoning` и `% кэша` (для провайдеров, которые их отдают), график роста контекста по ходам.
-- **Подстраивается под вашу тему** — выглядит как родная часть T3 Code в тёмной и светлой темах.
-- **Ничего не ломает и легко откатывается** — перед установкой автоматически сохраняет резервную копию `server.asar.bak`.
+- **Always-visible Context Pill** with an SVG progress ring and color-coded severity thresholds:
+  - Normal `< 75%`, Yellow `75–84%`, Orange `85–91%`, Red `≥ 92%`.
+- **Custom-Threshold Auto-Compact (any token count)**:
+  - One-click presets (`100K`, `150K`, `200K`, `300K`, `500K`) or any custom value (`120k`, `180,000`, `1.5m`, minimum `10K`).
+  - **Never interrupts streaming**: if the model is still replying, Auto-Compact waits until the turn finishes (`idle`) before compacting.
+  - **3-second cancelable countdown**: shows `⚡3s` with a **Cancel** button before firing so switching to an old thread never surprises you.
+  - **Anti-loop protection**: built-in 90s cooldown + high-water mark check prevents repeated compaction loops if context stays above threshold.
+- **One-click "Compact now"** button to trigger T3 Code's native `/compact` manually.
+- **Detailed Token Inspector** — exact used / remaining / max tokens, `Input / Cached / Output / Reasoning` breakdown + cache hit rate (when reported by the provider), mini turn-by-turn bar chart, and compaction counter.
+- **Native Theme Support** — inherits T3 Code's CSS variables for dark, light, and custom themes.
+- **Zero npm dependencies & 100% reversible** — pure Node.js built-ins (`node:sqlite`, `node:http`, `node:crypto`), automatic `server.asar.bak` backup with SHA-256 verification.
 
 ---
 
-## 🚀 Установка за 1 минуту
+## 🚀 Quick Install (1 minute)
 
-### Что нужно заранее
-- Установленный **T3 Code** на Windows.
-- Установленный **Node.js 22.5+** (проверить можно командой `node -v` в терминале).
+### Requirements
+- **T3 Code** installed on Windows.
+- **Node.js 22.5+** (check with `node -v`).
 
-### Пошагово
+### Steps
 
-1. **Скачайте репозиторий** (кнопка `Code → Download ZIP` на GitHub и распакуйте, либо через Git):
+1. **Clone or download this repository:**
    ```powershell
    git clone https://github.com/virdur/t3code-context-window-plugin.git
    cd t3code-context-window-plugin
    ```
 
-2. **Установите плагин** (закройте T3 Code или добавьте `-StopT3`, чтобы скрипт закрыл его сам):
+2. **Install the plugin** (close T3 Code first, or pass `-StopT3` to close it automatically):
    ```powershell
    .\install.cmd -StopT3
    ```
 
-3. **Откройте T3 Code заново** — индикатор контекста сразу появится в окне чата 🎉
+3. **Reopen T3 Code** — the context window pill appears automatically in your chat composer 🎉
 
-> 💡 **Не удаляйте папку с плагином после установки!** Сервер T3 Code подгружает мост плагина прямо из этой папки.
-
----
-
-## 🖱️ Как пользоваться
-
-- **Клик по пилюле** — открывает/закрывает инспектор.
-- **Настройка авто-компакта** — внутри инспектора нажмите на любой пресет (`100K`, `200K`…) или введите своё число (например `175k` или `175000`) и нажмите **«Задать»**.
-- **Смена места на экране** — выберите **Композер**, **Шапка** или **Плавающий** (в плавающем режиме пилюлю можно перетаскивать мышкой куда угодно).
-- **Быстро скрыть / вернуть** — горячая клавиша **`Alt + Shift + C`**.
+> 💡 **Keep this folder in place after installing** — T3 Code's local server loads the plugin bridge directly from this directory.
 
 ---
 
-## 🔄 Обновление и удаление
+## 🖱️ Usage
 
-| Что нужно сделать | Команда |
+- **Click the pill** to open or close the Context Inspector.
+- **Set Auto-Compact** — pick any preset (`100K`, `200K`, …) or enter a custom number (e.g. `175k` or `175000`) and click **Set**.
+- **Move the widget** — switch between **Composer**, **Header**, or **Floating** (draggable anywhere on screen; position is saved).
+- **Toggle visibility** — press **`Alt + Shift + C`**.
+
+---
+
+## 🔄 Updating & Uninstalling
+
+| Action | Command |
 |---|---|
-| Проверить, установлен ли плагин | `.\status.cmd` |
-| Вернуть плагин после обновления T3 Code | `.\reapply.cmd -StopT3` |
-| **Полностью удалить и вернуть T3 Code как было** | `.\uninstall.cmd -StopT3` |
-| Безопасная проверка без изменения T3 Code | `node scripts/patcher.mjs dry-run` |
+| Check installation status | `.\status.cmd` |
+| Re-apply after a T3 Code update | `.\reapply.cmd -StopT3` |
+| **Cleanly uninstall (byte-for-byte restore)** | `.\uninstall.cmd -StopT3` |
+| Safe dry-run test (never touches live T3 Code) | `node scripts/patcher.mjs dry-run` |
 
 ---
 
-## ❓ Частые вопросы (FAQ)
+## ❓ FAQ
 
-**Это безопасно? Плагин читает мои переписки или токены авторизации?**
-Нет. Плагин работает полностью локально, ничего никуда не отправляет, открывает базу T3 Code (`statev2.sqlite`) строго в режиме *только чтение* и берёт оттуда только счётчики токенов, название модели и статус занятости.
+**Is this safe? Does it read my chats or auth tokens?**
+Yes, it is 100% local and read-only. It never sends any network requests outside `127.0.0.1`, never touches auth/secret tables, and only reads numeric token counters, model metadata, and run status from `statev2.sqlite`.
 
-**Почему нужно закрывать T3 Code во время установки?**
-Пока T3 Code запущен, Windows блокирует его файл `server.asar` от записи. Флаг `-StopT3` просто аккуратно закрывает T3 Code на 2 секунды, применяет патч и сохраняет бэкап.
+**Why does T3 Code need to be closed during install?**
+Windows locks `resources\server.asar` while `T3 Code (Beta).exe` is running. Passing `-StopT3` cleanly closes T3 Code before patching and creating `server.asar.bak`.
 
-**Что будет, если T3 Code обновится?**
-Обновление перезапишет `server.asar` на новый, и плагин временно пропадёт — ничего не сломается. Чтобы вернуть его, просто выполните `.\reapply.cmd -StopT3`.
+**What happens when T3 Code updates?**
+An app update replaces `server.asar` with the new version, so the plugin simply disappears without breaking anything. Run `.\reapply.cmd -StopT3` to re-enable it.
 
-**Если я удалю папку плагина, T3 Code перестанет запускаться?**
-Нет! Загрузчик обёрнут в безопасный `try / catch`, поэтому T3 Code запустится в обычном режиме. Но правильнее сначала выполнить `.\uninstall.cmd -StopT3`, чтобы вернуть чистый `server.asar`.
+**What if I delete the plugin folder without uninstalling first?**
+The `bin.mjs` hook is wrapped in a fail-safe `try / catch`, so T3 Code still boots normally. Still, running `.\uninstall.cmd -StopT3` first is recommended to restore a clean `server.asar`.
 
-**А разве в T3 Code нет встроенного показа контекста?**
-В T3 Code есть скрытая по умолчанию базовая строчка в боковой панели *Thread Details*. Этот плагин добавляет постоянный индикатор прямо в чате, историю ходов и **настраиваемый авто-компакт на любом числе токенов**, которого в самом T3 Code нет.
+**Doesn't T3 Code already have a context window bar?**
+T3 Code has a minimal hidden row inside the *Thread Details* sidebar (disabled by default). This plugin adds a persistent live meter right in the chat UI, turn-by-turn history, and **custom-threshold Auto-Compact** across every provider.
 
 ---
 
-## 🛠️ Для разработчиков
+## 🛠️ Development & Architecture
 
-- Внешних npm-зависимостей нет (чистый Node.js + встроенный `node:sqlite`).
-- Запуск всех автотестов (включая dry-run патчера на временной копии `server.asar`):
+- Zero external runtime dependencies (pure Node.js + built-in `node:sqlite`).
+- Run the full automated test suite (12 tests, including a real `server.asar` copy dry-run):
   ```powershell
   node --test tests/*.test.mjs
   ```
-- Подробная схема и разбор внутреннего устройства (Electron `t3code://app/`, CSP, ASAR-переупаковка, React Fiber и стейт-машина авто-компакта): **[ARCHITECTURE.md](./ARCHITECTURE.md)**.
+- Deep dive into the internals (Electron `t3code://app/`, CSP, streaming ASAR repacking, `http.createServer` ESM hook, React Fiber `onCompactContext`, and Auto-Compact state machine): **[ARCHITECTURE.md](./ARCHITECTURE.md)** *(in Russian)*.
+
+---
+
+## 📄 License
+
+[MIT](./LICENSE)
