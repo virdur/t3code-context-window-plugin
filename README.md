@@ -20,35 +20,18 @@ Works across all T3 Code providers: **Antigravity (Gemini)**, **Codex (GPT)**, *
 
 ## 👀 Preview
 
-A sleek progress pill sits right next to your composer controls (or in the header / as a draggable floating pill):
+A sleek progress pill sits right next to your composer controls (or in the header / as a draggable floating pill). Click it to open the **Context Inspector** with live token breakdown, turn history, and **Auto-Compact**:
 
-```text
-╭───────────────────────────────────╮
-│  ◔  201K / 1.05M · 19%   ⚡200K  │
-╰───────────────────────────────────╯
-```
-
-Click the pill to open the **Context Inspector**:
-
-```text
-╭──────────────────────────────────────────╮
-│ Context Window                      19%  │
-│ Antigravity · gemini-4-neon              │
-│ ████░░░░░░░░░│░░░░░░░░░░░░░░░░░░░░░░░░░  │
-│                                          │
-│ [    Used    ] [ Remaining ] [  Limit ]  │
-│ [   200,885  ] [  847,691  ] [  1.05M ]  │
-│ ──────────────────────────────────────── │
-│ Auto-Compact Session         [On · 200K] │
-│ [100K] [150K] [200K] [300K] [500K]       │
-│ [ 200K                  ] [  Set   ]     │
-│ ──────────────────────────────────────── │
-│ Token Breakdown · Turn History Chart     │
-│ Position: [Composer | Header | Floating] │
-│ Format:   [All      |   %    | Tokens  ] │
-│ Alt+Shift+C       [Compact now]    [↻]   │
-╰──────────────────────────────────────────╯
-```
+<table>
+  <tr>
+    <td align="center"><b>🌙 Dark Theme — Codex (Full Breakdown &amp; Turn Chart)</b></td>
+    <td align="center"><b>☀️ Light Theme — Antigravity (Gemini 4)</b></td>
+  </tr>
+  <tr>
+    <td><img src="./docs/screenshots/inspector-dark.png" alt="Context Window Inspector — Dark Theme (Codex)" /></td>
+    <td><img src="./docs/screenshots/inspector-light.png" alt="Context Window Inspector — Light Theme (Antigravity)" /></td>
+  </tr>
+</table>
 
 ---
 
