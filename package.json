@@ -1,0 +1,31 @@
+{
+  "name": "t3code-context-window-plugin",
+  "version": "1.0.0",
+  "description": "Reversible T3 Code Context Window indicator, inspector & custom-threshold Auto-Compact plugin (Antigravity, Codex, Claude, OpenCode)",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/virdur/t3code-context-window-plugin.git"
+  },
+  "keywords": [
+    "t3-code",
+    "t3code",
+    "context-window",
+    "auto-compact",
+    "plugin",
+    "electron"
+  ],
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "status": "node scripts/patcher.mjs status",
+    "dry-run": "node scripts/patcher.mjs dry-run",
+    "install:plugin": "node scripts/patcher.mjs install",
+    "uninstall:plugin": "node scripts/patcher.mjs uninstall",
+    "reapply:plugin": "node scripts/patcher.mjs reapply"
+  }
+}

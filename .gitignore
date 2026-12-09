@@ -1,0 +1,12 @@
+# Local workspace rules & session notes (keep local only)
+AGENTS.md
+HANDOFF.md
+
+# OS / Editor / Logs
+.DS_Store
+Thumbs.db
+*.log
+*.bak
+*.tmp-*
+*.t3plug.json
+node_modules/
