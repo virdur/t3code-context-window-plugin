@@ -1,5 +1,6 @@
 param(
   [switch]$StopT3,
+  [switch]$NoRegisterCli,
   [string]$AsarPath
 )
 
@@ -19,4 +20,10 @@ $cliArgs = @("$repoRoot\scripts\patcher.mjs", 'reapply', '--plugin-root', $repoR
 if ($AsarPath) { $cliArgs += @('--asar', $AsarPath) }
 
 & node @cliArgs
-exit $LASTEXITCODE
+$code = $LASTEXITCODE
+
+if ($code -eq 0 -and -not $NoRegisterCli -and -not $AsarPath) {
+  & (Join-Path $repoRoot 'scripts\register-cli.ps1') -RepoRoot $repoRoot
+}
+
+exit $code

@@ -52,28 +52,43 @@ A sleek progress pill sits right next to your composer controls (or in the heade
 
 ---
 
-## 🚀 Quick Install (1 minute)
+## 🚀 Quick Install (1 command, works from any folder)
 
 ### Requirements
 - **T3 Code** installed on Windows.
 - **Node.js 22.5+** (check with `node -v`).
 
-### Steps
+### Option 1 — One-Line Install (Recommended)
 
-1. **Clone or download this repository:**
+Open **PowerShell** anywhere (no `cd` or `git` required) and paste:
+
+```powershell
+irm https://raw.githubusercontent.com/virdur/t3code-context-window-plugin/main/scripts/bootstrap.ps1 | iex
+```
+
+This automatically downloads the plugin to `%USERPROFILE%\.t3code-context-window-plugin`, closes T3 Code cleanly, creates a `server.asar.bak` backup, applies the patch, and installs the global **`t3ctx`** command into your user `PATH`.
+
+Then **reopen T3 Code** — the context window pill appears automatically in your chat composer 🎉
+
+<details>
+<summary><b>Option 2 — Manual Install (Git / ZIP)</b></summary>
+
+1. Clone or download this repository and **`cd` into its folder**:
    ```powershell
    git clone https://github.com/virdur/t3code-context-window-plugin.git
    cd t3code-context-window-plugin
    ```
 
-2. **Install the plugin** (close T3 Code first, or pass `-StopT3` to close it automatically):
+2. Install the plugin (closes T3 Code automatically and registers `t3ctx`):
    ```powershell
    .\install.cmd -StopT3
    ```
 
-3. **Reopen T3 Code** — the context window pill appears automatically in your chat composer 🎉
+3. Reopen T3 Code.
 
-> 💡 **Keep this folder in place after installing** — T3 Code's local server loads the plugin bridge directly from this directory.
+> 💡 **Keep the plugin folder in place after installing** — T3 Code's local server loads the plugin bridge directly from this directory.
+
+</details>
 
 ---
 
@@ -86,14 +101,20 @@ A sleek progress pill sits right next to your composer controls (or in the heade
 
 ---
 
-## 🔄 Updating & Uninstalling
+## 🔄 Managing, Updating & Uninstalling
 
-| Action | Command |
+After installing, the global **`t3ctx`** command works from **any PowerShell or CMD window** (no `cd` needed — if you had a terminal open before installing, open a new window):
+
+| Action | Command (from any folder) |
 |---|---|
-| Check installation status | `.\status.cmd` |
-| Re-apply after a T3 Code update | `.\reapply.cmd -StopT3` |
-| **Cleanly uninstall (byte-for-byte restore)** | `.\uninstall.cmd -StopT3` |
-| Safe dry-run test (never touches live T3 Code) | `node scripts/patcher.mjs dry-run` |
+| Check installation status | `t3ctx status` |
+| Re-apply after a T3 Code update | `t3ctx reapply` |
+| Pull latest plugin updates & re-apply | `t3ctx update` |
+| **Cleanly uninstall (byte-for-byte restore)** | `t3ctx uninstall` |
+| Uninstall & also remove `t3ctx` from `PATH` | `t3ctx uninstall -RemoveCli` |
+| Safe dry-run test (never touches live T3 Code) | `t3ctx dry-run` |
+
+<sub>Prefer local scripts? Run <code>.\status.cmd</code>, <code>.\reapply.cmd -StopT3</code>, or <code>.\uninstall.cmd -StopT3</code> from inside the plugin folder (after <code>cd</code> into it).</sub>
 
 ---
 
@@ -106,10 +127,10 @@ Yes, it is 100% local and read-only. It never sends any network requests outside
 Windows locks `resources\server.asar` while `T3 Code (Beta).exe` is running. Passing `-StopT3` cleanly closes T3 Code before patching and creating `server.asar.bak`.
 
 **What happens when T3 Code updates?**
-An app update replaces `server.asar` with the new version, so the plugin simply disappears without breaking anything. Run `.\reapply.cmd -StopT3` to re-enable it.
+An app update replaces `server.asar` with the new version, so the plugin simply disappears without breaking anything. Run `t3ctx reapply` from any terminal to re-enable it.
 
 **What if I delete the plugin folder without uninstalling first?**
-The `bin.mjs` hook is wrapped in a fail-safe `try / catch`, so T3 Code still boots normally. Still, running `.\uninstall.cmd -StopT3` first is recommended to restore a clean `server.asar`.
+The `bin.mjs` hook is wrapped in a fail-safe `try / catch`, so T3 Code still boots normally. Still, running `t3ctx uninstall -RemoveCli` first is recommended to restore a clean `server.asar`.
 
 **Doesn't T3 Code already have a context window bar?**
 T3 Code has a minimal hidden row inside the *Thread Details* sidebar (disabled by default). This plugin adds a persistent live meter right in the chat UI, turn-by-turn history, and **custom-threshold Auto-Compact** across every provider.
@@ -119,7 +140,7 @@ T3 Code has a minimal hidden row inside the *Thread Details* sidebar (disabled b
 ## 🛠️ Development & Architecture
 
 - Zero external runtime dependencies (pure Node.js + built-in `node:sqlite`).
-- Run the full automated test suite (12 tests, including a real `server.asar` copy dry-run):
+- Run the full automated test suite (including a real `server.asar` copy dry-run):
   ```powershell
   node --test tests/*.test.mjs
   ```

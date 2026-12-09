@@ -1,5 +1,6 @@
 param(
   [switch]$StopT3,
+  [switch]$RemoveCli,
   [string]$AsarPath
 )
 
@@ -19,4 +20,10 @@ $cliArgs = @("$repoRoot\scripts\patcher.mjs", 'uninstall')
 if ($AsarPath) { $cliArgs += @('--asar', $AsarPath) }
 
 & node @cliArgs
-exit $LASTEXITCODE
+$code = $LASTEXITCODE
+
+if ($code -eq 0 -and $RemoveCli -and -not $AsarPath) {
+  & (Join-Path $repoRoot 'scripts\register-cli.ps1') -Unregister
+}
+
+exit $code
