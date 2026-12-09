@@ -60,10 +60,11 @@ export function computeSeverity(usedPercentage) {
  * Build the compact pill label for the selected display mode.
  * @param {{ usedTokens: number, maxTokens: number | null, usedPercentage: number | null } | null} usage
  * @param {'compact' | 'percent' | 'tokens'} [mode]
+ * @param {string} [emptyLabel]
  */
-export function formatPillText(usage, mode = "compact") {
+export function formatPillText(usage, mode = "compact", emptyLabel = "Context: —") {
   if (!usage || typeof usage.usedTokens !== "number") {
-    return "Контекст: —";
+    return emptyLabel;
   }
   const usedStr = formatCompactTokens(usage.usedTokens);
   const hasMax = typeof usage.maxTokens === "number" && usage.maxTokens > 0;

@@ -9,6 +9,7 @@ import {
   parseTokenInput,
   shouldRefreshFromWsPayload,
 } from "./format.js";
+import { createTranslator, resolveSupportedLanguage } from "./i18n.js";
 
 const MOUNT_GUARD = "__T3_CONTEXT_WINDOW_PLUGIN_V1__";
 const PREFS_STORAGE_KEY = "t3plug:context-window:prefs:v1";
@@ -65,6 +66,14 @@ function readCurrentThreadId() {
     return extractThreadIdFromUrl(hashPath, hashQuery);
   }
   return null;
+}
+
+function detectInitialLanguage() {
+  const docLang = document.documentElement?.lang;
+  if (docLang && docLang.trim()) {
+    return resolveSupportedLanguage(docLang);
+  }
+  return resolveSupportedLanguage(navigator.language || "en");
 }
 
 /**
@@ -220,6 +229,7 @@ function initContextWindowPlugin() {
 
   const state = {
     prefs: loadPrefs(),
+    i18n: createTranslator(detectInitialLanguage()),
     threadId: readCurrentThreadId(),
     snapshot: null,
     loading: false,
@@ -234,6 +244,32 @@ function initContextWindowPlugin() {
     inputDraft: null,
     inputError: "",
   };
+
+  function applyLanguage(rawLang) {
+    if (typeof rawLang !== "string" || !rawLang.trim()) return;
+    const resolved = resolveSupportedLanguage(rawLang);
+    if (resolved === state.i18n.lang) return;
+    state.i18n = createTranslator(resolved);
+    popover.setAttribute("aria-label", state.i18n.t("dialogAria"));
+    grip.title = state.i18n.t("dragTitle");
+    renderPill();
+    if (state.popoverOpen) renderPopover();
+  }
+
+  function syncDesktopLanguage() {
+    try {
+      const getter = window.desktopBridge?.getClientSettings;
+      if (typeof getter === "function") {
+        Promise.resolve(getter())
+          .then((settings) => {
+            if (settings && typeof settings.language === "string") {
+              applyLanguage(settings.language);
+            }
+          })
+          .catch(() => {});
+      }
+    } catch {}
+  }
 
   function getThreadAutoRecord(threadId) {
     if (!threadId) return null;
@@ -260,12 +296,11 @@ function initContextWindowPlugin() {
   pill.type = "button";
   pill.setAttribute("aria-haspopup", "dialog");
   pill.setAttribute("aria-expanded", "false");
-  pill.title = "Контекстное окно (клик — подробнее, Alt+Shift+C — скрыть/показать)";
 
   const grip = el("span", "t3ctx-drag-grip", "⋮⋮");
-  grip.title = "Перетащить";
+  grip.title = state.i18n.t("dragTitle");
   const ring = createRingSvg();
-  const pillText = el("span", "t3ctx-pill-text", "Контекст: —");
+  const pillText = el("span", "t3ctx-pill-text", state.i18n.t("pillEmpty"));
   const pillAutoBadge = el("span", "t3ctx-pill-auto");
   pillAutoBadge.hidden = true;
 
@@ -278,7 +313,7 @@ function initContextWindowPlugin() {
   // Build popover
   const popover = el("div", "t3ctx-popover");
   popover.setAttribute("role", "dialog");
-  popover.setAttribute("aria-label", "Инспектор контекстного окна");
+  popover.setAttribute("aria-label", state.i18n.t("dialogAria"));
   popover.hidden = true;
   document.body.appendChild(popover);
 
@@ -385,12 +420,13 @@ function initContextWindowPlugin() {
       rec.dismissedUntilBelow = false;
     }
     clearCountdown();
+    const { t } = state.i18n;
     state.autoStatus = {
       kind: "triggered",
       text:
         reason === "manual"
-          ? "Компакт запущен вручную…"
-          : `Авто-компакт запущен (${formatCompactTokens(usedNow)})…`,
+          ? t("statusTriggeredManual")
+          : t("statusTriggeredAuto", { used: formatCompactTokens(usedNow) }),
     };
     try {
       bridge.onCompactContext();
@@ -413,6 +449,7 @@ function initContextWindowPlugin() {
 
     const rec = getThreadAutoRecord(tid);
     const threshold = state.prefs.autoCompactTokens;
+    const { t } = state.i18n;
 
     // Reset dismissal & mark re-armed once context actually drops below threshold
     if (typeof usage.usedTokens === "number" && usage.usedTokens < threshold) {
@@ -453,19 +490,19 @@ function initContextWindowPlugin() {
       case "unavailable":
         state.autoStatus = {
           kind: "unavailable",
-          text: "Этот провайдер не поддерживает /compact",
+          text: t("statusUnsupported"),
         };
         break;
       case "dismissed":
         state.autoStatus = {
           kind: "dismissed",
-          text: "Авто-компакт отменён для этого треда",
+          text: t("statusDismissed"),
         };
         break;
       case "waiting_idle":
         state.autoStatus = {
           kind: "waiting",
-          text: `Порог ${formatCompactTokens(threshold)} достигнут — сожму после ответа`,
+          text: t("statusWaiting", { threshold: formatCompactTokens(threshold) }),
         };
         break;
       case "cooldown":
@@ -473,8 +510,8 @@ function initContextWindowPlugin() {
           kind: "cooldown",
           text:
             decision.reason === "no_significant_growth"
-              ? "Компакт уже выполнялся (ожидание снижения или роста)"
-              : "Авто-компакт на паузе после недавнего запуска",
+              ? t("statusCooldownGrowth")
+              : t("statusCooldownPause"),
         };
         break;
       case "trigger": {
@@ -485,7 +522,7 @@ function initContextWindowPlugin() {
         let secondsLeft = AUTO_COMPACT_GRACE_SECONDS;
         state.autoStatus = {
           kind: "countdown",
-          text: `Авто-компакт через ${secondsLeft}с…`,
+          text: t("statusCountdown", { sec: secondsLeft }),
         };
         const timerId = setInterval(() => {
           if (state.threadId !== tid || !state.prefs.autoCompactEnabled) {
@@ -512,7 +549,7 @@ function initContextWindowPlugin() {
           }
           state.autoStatus = {
             kind: "countdown",
-            text: `Авто-компакт через ${secondsLeft}с…`,
+            text: state.i18n.t("statusCountdown", { sec: secondsLeft }),
           };
           renderPill();
           if (state.popoverOpen) renderPopover();
@@ -524,12 +561,13 @@ function initContextWindowPlugin() {
   }
 
   function renderPill() {
+    const { t, numberLocale } = state.i18n;
     const usage = state.snapshot?.usage ?? null;
     const pct = usage?.usedPercentage ?? null;
     const severity = computeSeverity(pct);
 
     pill.dataset.severity = severity;
-    pillText.textContent = formatPillText(usage, state.prefs.format);
+    pillText.textContent = formatPillText(usage, state.prefs.format, t("pillEmpty"));
 
     const ratio = typeof pct === "number" ? Math.min(1, Math.max(0, pct / 100)) : 0;
     const dashOffset = RING_CIRCUMFERENCE * (1 - ratio);
@@ -539,7 +577,7 @@ function initContextWindowPlugin() {
       pillAutoBadge.hidden = false;
       pillAutoBadge.dataset.state = "countdown";
       const sec = state.autoStatus.text.match(/\d+/)?.[0] ?? "";
-      pillAutoBadge.textContent = `⚡${sec}с`;
+      pillAutoBadge.textContent = `⚡${sec}s`;
     } else if (state.autoStatus.kind === "waiting") {
       pillAutoBadge.hidden = false;
       pillAutoBadge.dataset.state = "waiting";
@@ -553,16 +591,18 @@ function initContextWindowPlugin() {
     }
 
     const autoHint = state.prefs.autoCompactEnabled
-      ? `\nАвто-компакт: ${formatCompactTokens(state.prefs.autoCompactTokens)} токенов`
+      ? `\n${t("pillAutoHint", { threshold: formatCompactTokens(state.prefs.autoCompactTokens) })}`
       : "";
 
     if (usage) {
-      const exactUsed = formatExactTokens(usage.usedTokens);
-      const exactMax = usage.maxTokens ? formatExactTokens(usage.maxTokens) : "неизвестно";
+      const exactUsed = formatExactTokens(usage.usedTokens, numberLocale);
+      const exactMax = usage.maxTokens
+        ? formatExactTokens(usage.maxTokens, numberLocale)
+        : t("unknown");
       const pctLabel = pct !== null ? ` (${formatPercent(pct)})` : "";
-      pill.title = `Контекстное окно: ${exactUsed} / ${exactMax}${pctLabel}${autoHint}\nКлик — подробнее · Alt+Shift+C — скрыть`;
+      pill.title = `${t("pillTooltipTitle")}: ${exactUsed} / ${exactMax}${pctLabel}${autoHint}\n${t("pillTooltipHint")}`;
     } else {
-      pill.title = `Контекстное окно${autoHint} · Клик — подробнее · Alt+Shift+C — скрыть`;
+      pill.title = `${t("pillTooltipTitle")}${autoHint} · ${t("pillTooltipHint")}`;
     }
   }
 
@@ -584,7 +624,7 @@ function initContextWindowPlugin() {
   function applyThresholdInput(rawVal) {
     const parsed = parseTokenInput(rawVal);
     if (parsed === null) {
-      state.inputError = "Укажите число от 10K (напр. 100k, 200к, 150000, 1M)";
+      state.inputError = state.i18n.t("inputError");
       renderPopover();
       return;
     }
@@ -601,6 +641,7 @@ function initContextWindowPlugin() {
   }
 
   function renderPopover() {
+    const { t, numberLocale } = state.i18n;
     // Preserve input focus value if user was typing
     const activeInput = popover.querySelector(".t3ctx-input");
     const wasInputFocused = document.activeElement === activeInput;
@@ -618,7 +659,7 @@ function initContextWindowPlugin() {
     // Header
     const header = el("div", "t3ctx-pop-header");
     const titleBox = el("div");
-    titleBox.appendChild(el("div", "t3ctx-pop-title", "Контекстное окно"));
+    titleBox.appendChild(el("div", "t3ctx-pop-title", t("title")));
     const subtitleParts = [];
     if (provider?.label) subtitleParts.push(provider.label);
     if (provider?.model) subtitleParts.push(provider.model);
@@ -626,7 +667,7 @@ function initContextWindowPlugin() {
       el(
         "div",
         "t3ctx-pop-subtitle",
-        subtitleParts.length > 0 ? subtitleParts.join(" · ") : "Ожидание данных треда",
+        subtitleParts.length > 0 ? subtitleParts.join(" · ") : t("waitingThread"),
       ),
     );
     header.appendChild(titleBox);
@@ -649,7 +690,9 @@ function initContextWindowPlugin() {
       const tickPct = (usage.autoCompactThreshold / usage.maxTokens) * 100;
       const tick = el("div", "t3ctx-bar-tick");
       tick.style.left = `${tickPct}%`;
-      tick.title = `Системный порог auto-compact: ${formatCompactTokens(usage.autoCompactThreshold)}`;
+      tick.title = t("systemThresholdTip", {
+        threshold: formatCompactTokens(usage.autoCompactThreshold),
+      });
       barWrap.appendChild(tick);
     }
 
@@ -663,7 +706,9 @@ function initContextWindowPlugin() {
       const customTick = el("div", "t3ctx-bar-tick");
       customTick.dataset.kind = "custom";
       customTick.style.left = `${customTickPct}%`;
-      customTick.title = `Ваш порог авто-компакта: ${formatCompactTokens(state.prefs.autoCompactTokens)}`;
+      customTick.title = t("customThresholdTip", {
+        threshold: formatCompactTokens(state.prefs.autoCompactTokens),
+      });
       barWrap.appendChild(customTick);
     }
     popover.appendChild(barWrap);
@@ -672,21 +717,21 @@ function initContextWindowPlugin() {
     const metrics = el("div", "t3ctx-metrics");
     const cards = [
       {
-        label: "Использовано",
-        value: usage ? formatExactTokens(usage.usedTokens) : "—",
+        label: t("used"),
+        value: usage ? formatExactTokens(usage.usedTokens, numberLocale) : "—",
       },
       {
-        label: "Осталось",
+        label: t("remaining"),
         value:
           usage && usage.remainingTokens !== null
-            ? formatExactTokens(usage.remainingTokens)
+            ? formatExactTokens(usage.remainingTokens, numberLocale)
             : "—",
       },
       {
-        label: "Лимит",
+        label: t("limit"),
         value:
           usage && usage.maxTokens !== null
-            ? formatExactTokens(usage.maxTokens)
+            ? formatExactTokens(usage.maxTokens, numberLocale)
             : "—",
       },
     ];
@@ -701,13 +746,15 @@ function initContextWindowPlugin() {
     // Auto-Compact Section
     const autoSection = el("div", "t3ctx-section");
     const autoTitle = el("div", "t3ctx-section-title");
-    autoTitle.appendChild(el("span", null, "Авто-компакт сессии"));
+    autoTitle.appendChild(el("span", null, t("autoCompactTitle")));
     const toggleBtn = el(
       "button",
       "t3ctx-toggle-btn",
       state.prefs.autoCompactEnabled
-        ? `Вкл · ${formatCompactTokens(state.prefs.autoCompactTokens)}`
-        : "Выкл",
+        ? t("onWithThreshold", {
+            threshold: formatCompactTokens(state.prefs.autoCompactTokens),
+          })
+        : t("off"),
     );
     toggleBtn.type = "button";
     toggleBtn.dataset.on = state.prefs.autoCompactEnabled ? "true" : "false";
@@ -757,7 +804,7 @@ function initContextWindowPlugin() {
     const inputRow = el("div", "t3ctx-input-row");
     const thresholdInput = el("input", "t3ctx-input");
     thresholdInput.type = "text";
-    thresholdInput.placeholder = "Свой порог: 120k, 250к, 180000…";
+    thresholdInput.placeholder = t("inputPlaceholder");
     thresholdInput.value =
       state.inputDraft !== null
         ? state.inputDraft
@@ -777,7 +824,7 @@ function initContextWindowPlugin() {
       }
     });
 
-    const applyBtn = el("button", "t3ctx-action-btn", "Задать");
+    const applyBtn = el("button", "t3ctx-action-btn", t("setBtn"));
     applyBtn.type = "button";
     applyBtn.addEventListener("click", (ev) => {
       ev.stopPropagation();
@@ -801,7 +848,7 @@ function initContextWindowPlugin() {
       statusBox.appendChild(el("span", null, state.autoStatus.text));
 
       if (state.autoStatus.kind === "countdown" || state.autoStatus.kind === "waiting") {
-        const cancelBtn = el("button", "t3ctx-action-btn", "Отмена");
+        const cancelBtn = el("button", "t3ctx-action-btn", t("cancelBtn"));
         cancelBtn.type = "button";
         cancelBtn.addEventListener("click", (ev) => {
           ev.stopPropagation();
@@ -814,7 +861,7 @@ function initContextWindowPlugin() {
         });
         statusBox.appendChild(cancelBtn);
       } else if (state.autoStatus.kind === "dismissed") {
-        const resumeBtn = el("button", "t3ctx-action-btn", "Включить");
+        const resumeBtn = el("button", "t3ctx-action-btn", t("enableBtn"));
         resumeBtn.type = "button";
         resumeBtn.addEventListener("click", (ev) => {
           ev.stopPropagation();
@@ -834,9 +881,9 @@ function initContextWindowPlugin() {
     // Breakdown section
     const breakdownSection = el("div", "t3ctx-section");
     const bdTitle = el("div", "t3ctx-section-title");
-    bdTitle.appendChild(el("span", null, "Детализация токенов"));
+    bdTitle.appendChild(el("span", null, t("breakdownTitle")));
     if (usage?.cacheHitRate !== null && usage?.cacheHitRate !== undefined) {
-      bdTitle.appendChild(el("span", null, `Кэш: ${usage.cacheHitRate}%`));
+      bdTitle.appendChild(el("span", null, t("cacheHit", { rate: usage.cacheHitRate })));
     }
     breakdownSection.appendChild(bdTitle);
 
@@ -860,9 +907,7 @@ function initContextWindowPlugin() {
         el(
           "div",
           "t3ctx-note",
-          usage
-            ? "Провайдер передаёт суммарный объём контекста без разбивки по типам токенов."
-            : "Для этого треда токены ещё не зафиксированы.",
+          usage ? t("noteNoBreakdown") : t("noteNoTokens"),
         ),
       );
     }
@@ -873,9 +918,11 @@ function initContextWindowPlugin() {
     if (history.length > 0 || (snap?.compactionCount ?? 0) > 0) {
       const histSection = el("div", "t3ctx-section");
       const histTitle = el("div", "t3ctx-section-title");
-      histTitle.appendChild(el("span", null, `История ходов (${history.length})`));
+      histTitle.appendChild(el("span", null, t("historyTitle", { count: history.length })));
       if (snap.compactionCount > 0) {
-        histTitle.appendChild(el("span", null, `Compactions: ${snap.compactionCount}`));
+        histTitle.appendChild(
+          el("span", null, t("compactionsCount", { count: snap.compactionCount })),
+        );
       }
       histSection.appendChild(histTitle);
 
@@ -889,7 +936,10 @@ function initContextWindowPlugin() {
           const bar = el("div", "t3ctx-chart-bar");
           const hPct = Math.max(8, Math.min(100, Math.round((item.usedTokens / maxVal) * 100)));
           bar.style.height = `${hPct}%`;
-          bar.title = `Ход #${item.ordinal}: ${formatExactTokens(item.usedTokens)} токенов`;
+          bar.title = t("turnTooltip", {
+            ordinal: item.ordinal,
+            tokens: formatExactTokens(item.usedTokens, numberLocale),
+          });
           chart.appendChild(bar);
         }
         histSection.appendChild(chart);
@@ -900,13 +950,13 @@ function initContextWindowPlugin() {
     // Settings section
     const settingsSection = el("div", "t3ctx-section");
     const posRow = el("div", "t3ctx-controls-row");
-    posRow.appendChild(el("span", "t3ctx-controls-label", "Позиция"));
+    posRow.appendChild(el("span", "t3ctx-controls-label", t("positionLabel")));
     posRow.appendChild(
       buildSegmentedControl(
         [
-          { value: "composer", label: "Композер" },
-          { value: "header", label: "Шапка" },
-          { value: "floating", label: "Плавающий" },
+          { value: "composer", label: t("posComposer") },
+          { value: "header", label: t("posHeader") },
+          { value: "floating", label: t("posFloating") },
         ],
         state.prefs.placement,
         (nextPlacement) => {
@@ -921,13 +971,13 @@ function initContextWindowPlugin() {
     settingsSection.appendChild(posRow);
 
     const fmtRow = el("div", "t3ctx-controls-row");
-    fmtRow.appendChild(el("span", "t3ctx-controls-label", "Формат"));
+    fmtRow.appendChild(el("span", "t3ctx-controls-label", t("formatLabel")));
     fmtRow.appendChild(
       buildSegmentedControl(
         [
-          { value: "compact", label: "Всё" },
-          { value: "percent", label: "%" },
-          { value: "tokens", label: "Токены" },
+          { value: "compact", label: t("fmtAll") },
+          { value: "percent", label: t("fmtPercent") },
+          { value: "tokens", label: t("fmtTokens") },
         ],
         state.prefs.format,
         (nextFormat) => {
@@ -950,7 +1000,7 @@ function initContextWindowPlugin() {
     actions.style.gap = "5px";
 
     const bridge = findNativeCompactBridge();
-    const compactNowBtn = el("button", "t3ctx-action-btn", "Сжать сейчас");
+    const compactNowBtn = el("button", "t3ctx-action-btn", t("compactNowBtn"));
     compactNowBtn.type = "button";
     const canManualCompact =
       Boolean(bridge) &&
@@ -959,10 +1009,10 @@ function initContextWindowPlugin() {
       !snap?.activity?.isBusy;
     compactNowBtn.disabled = !canManualCompact;
     compactNowBtn.title = !bridge || bridge.compactThreadUnavailable
-      ? "Провайдер не поддерживает /compact"
+      ? t("compactTipUnsupported")
       : canManualCompact
-        ? "Запустить нативный /compact прямо сейчас"
-        : "Дождитесь завершения текущего ответа";
+        ? t("compactTipReady")
+        : t("compactTipBusy");
     compactNowBtn.addEventListener("click", (ev) => {
       ev.stopPropagation();
       executeNativeCompact("manual");
@@ -970,7 +1020,7 @@ function initContextWindowPlugin() {
     actions.appendChild(compactNowBtn);
 
     if (state.prefs.placement === "floating" && state.prefs.floatingX !== null) {
-      const resetPosBtn = el("button", "t3ctx-action-btn", "Сброс");
+      const resetPosBtn = el("button", "t3ctx-action-btn", t("resetPosBtn"));
       resetPosBtn.type = "button";
       resetPosBtn.addEventListener("click", (ev) => {
         ev.stopPropagation();
@@ -985,7 +1035,7 @@ function initContextWindowPlugin() {
 
     const refreshBtn = el("button", "t3ctx-action-btn", "↻");
     refreshBtn.type = "button";
-    refreshBtn.title = "Обновить";
+    refreshBtn.title = t("refreshTitle");
     refreshBtn.addEventListener("click", (ev) => {
       ev.stopPropagation();
       void fetchSnapshot();
@@ -1050,6 +1100,9 @@ function initContextWindowPlugin() {
       const data = await res.json();
       if (state.threadId !== tid) return;
       state.snapshot = data;
+      if (typeof data?.uiLanguage === "string" && data.uiLanguage.trim()) {
+        applyLanguage(data.uiLanguage);
+      }
       evaluateAutoCompact();
       renderPill();
       if (state.popoverOpen) {
@@ -1254,6 +1307,7 @@ function initContextWindowPlugin() {
   });
 
   installPassiveWebSocketTap();
+  syncDesktopLanguage();
   renderPill();
   mountHost();
   if (state.threadId) {

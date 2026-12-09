@@ -29,6 +29,26 @@ export function resolveDefaultStateDbPath() {
   return path.join(os.homedir(), ".t3", "userdata", "statev2.sqlite");
 }
 
+/**
+ * Read only the non-sensitive `language` preference from T3 Code's `client-settings.json`
+ * next to `statev2.sqlite` so the plugin UI follows T3 Code's language automatically.
+ * @param {string} [dbPath]
+ * @returns {string | null}
+ */
+export function readT3UiLanguage(dbPath) {
+  try {
+    const resolvedDb = dbPath || resolveDefaultStateDbPath();
+    const settingsPath = path.join(path.dirname(resolvedDb), "client-settings.json");
+    if (!fs.existsSync(settingsPath)) return null;
+    const raw = fs.readFileSync(settingsPath, "utf8");
+    const parsed = safeJsonParse(raw);
+    if (typeof parsed?.language === "string" && parsed.language.trim()) {
+      return parsed.language.trim();
+    }
+  } catch {}
+  return null;
+}
+
 function safeJsonParse(raw) {
   if (typeof raw !== "string" || !raw) return null;
   try {
@@ -427,6 +447,7 @@ export function getThreadContextWindow(threadId, options = {}) {
       ok: true,
       found: true,
       threadId: normalizedThreadId,
+      uiLanguage: readT3UiLanguage(dbPath),
       threadTitle: typeof threadRow.title === "string" ? threadRow.title.slice(0, 140) : null,
       activity: {
         isBusy,

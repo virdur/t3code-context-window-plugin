@@ -24,6 +24,10 @@ export const EMBEDDED_CLIENT_FILES = [
     asarPath: "apps/server/dist/client/__t3_plugins/context-window/format.js",
   },
   {
+    srcRelPath: path.join("plugin", "context-window", "i18n.js"),
+    asarPath: "apps/server/dist/client/__t3_plugins/context-window/i18n.js",
+  },
+  {
     srcRelPath: path.join("plugin", "context-window", "styles.css"),
     asarPath: "apps/server/dist/client/__t3_plugins/context-window/styles.css",
   },

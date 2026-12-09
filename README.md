@@ -46,6 +46,7 @@ A sleek progress pill sits right next to your composer controls (or in the heade
   - **Anti-loop protection**: built-in 90s cooldown + high-water mark check prevents repeated compaction loops if context stays above threshold.
 - **One-click "Compact now"** button to trigger T3 Code's native `/compact` manually.
 - **Detailed Token Inspector** — exact used / remaining / max tokens, `Input / Cached / Output / Reasoning` breakdown + cache hit rate (when reported by the provider), mini turn-by-turn bar chart, and compaction counter.
+- **Multi-language UI (11 languages)** — automatically follows your T3 Code language setting (`en`, `ru`, `de`, `es`, `fr`, `zh`, `ja`, `ko`, `pt-BR`, `pl`, `sv`).
 - **Native Theme Support** — inherits T3 Code's CSS variables for dark, light, and custom themes.
 - **Zero npm dependencies & 100% reversible** — pure Node.js built-ins (`node:sqlite`, `node:http`, `node:crypto`), automatic `server.asar.bak` backup with SHA-256 verification.
 

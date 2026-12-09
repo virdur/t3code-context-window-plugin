@@ -11,6 +11,10 @@ import {
   parseTokenInput,
   shouldRefreshFromWsPayload,
 } from "../plugin/context-window/format.js";
+import {
+  createTranslator,
+  resolveSupportedLanguage,
+} from "../plugin/context-window/i18n.js";
 
 test("formatCompactTokens formats small, K, and M token values cleanly", () => {
   assert.equal(formatCompactTokens(0), "0");
@@ -45,7 +49,32 @@ test("formatPillText renders compact, percent, tokens, and missing maxTokens mod
     formatPillText({ usedTokens: 12000, maxTokens: null, usedPercentage: null }, "compact"),
     "12K tok",
   );
-  assert.equal(formatPillText(null, "compact"), "Контекст: —");
+  assert.equal(formatPillText(null, "compact"), "Context: —");
+  assert.equal(formatPillText(null, "compact", "Контекст: —"), "Контекст: —");
+});
+
+test("i18n resolves all T3 Code languages and falls back cleanly to English", () => {
+  assert.equal(resolveSupportedLanguage("en-US"), "en");
+  assert.equal(resolveSupportedLanguage("ru"), "ru");
+  assert.equal(resolveSupportedLanguage("ru-RU"), "ru");
+  assert.equal(resolveSupportedLanguage("pt-BR"), "pt-BR");
+  assert.equal(resolveSupportedLanguage("pt"), "pt-BR");
+  assert.equal(resolveSupportedLanguage("zh-CN"), "zh");
+  assert.equal(resolveSupportedLanguage("de-DE"), "de");
+  assert.equal(resolveSupportedLanguage("unknown-XX"), "en");
+
+  const en = createTranslator("en");
+  assert.equal(en.t("title"), "Context window");
+  assert.equal(en.t("onWithThreshold", { threshold: "200K" }), "On · 200K");
+
+  const ru = createTranslator("ru");
+  assert.equal(ru.t("title"), "Контекстное окно");
+  assert.equal(ru.t("onWithThreshold", { threshold: "200K" }), "Вкл · 200K");
+
+  const de = createTranslator("de");
+  assert.equal(de.t("title"), "Kontextfenster");
+  // Missing keys fall back cleanly to English
+  assert.equal(de.t("statusUnsupported"), "This provider does not support /compact");
 });
 
 test("extractThreadIdFromUrl extracts UUID, delegated thread IDs, and query params", () => {
