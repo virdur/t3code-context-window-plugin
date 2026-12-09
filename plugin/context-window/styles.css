@@ -54,6 +54,7 @@
   border: 1px solid var(--t3ctx-border);
   background: var(--t3ctx-bg);
   color: var(--t3ctx-fg);
+  font-family: inherit;
   font-size: 11.5px;
   line-height: 1;
   font-weight: 500;
@@ -356,6 +357,7 @@
   border: 0;
   background: transparent;
   color: var(--t3ctx-muted);
+  font-family: inherit;
   font-size: 10.5px;
   padding: 3px 7px;
   cursor: pointer;
@@ -388,6 +390,7 @@
   border: 1px solid var(--t3ctx-border);
   background: var(--t3ctx-bg);
   color: var(--t3ctx-fg);
+  font-family: inherit;
   font-size: 10.5px;
   padding: 3px 8px;
   border-radius: 6px;
@@ -432,6 +435,7 @@
   border: 1px solid var(--t3ctx-border);
   border-radius: 999px;
   padding: 2px 8px;
+  font-family: inherit;
   font-size: 10.5px;
   font-weight: 600;
   background: var(--t3ctx-bg);
@@ -457,6 +461,7 @@
   border: 1px solid var(--t3ctx-border);
   background: var(--t3ctx-bg);
   color: var(--t3ctx-muted);
+  font-family: inherit;
   font-size: 10.5px;
   padding: 2px 7px;
   border-radius: 6px;
