@@ -84,10 +84,19 @@ export function readAsarArchiveMeta(asarPath) {
       headerSize,
       stringByteLength,
       dataOffset,
+      headerSha256: crypto.createHash("sha256").update(headerBuf).digest("hex"),
     };
   } finally {
     fs.closeSync(fd);
   }
+}
+
+/**
+ * Compute Electron's `ElectronAsarIntegrity` header hash (SHA-256 of raw ASAR header JSON string).
+ * @param {string} asarPath
+ */
+export function computeAsarHeaderSha256(asarPath) {
+  return readAsarArchiveMeta(asarPath).headerSha256;
 }
 
 /**

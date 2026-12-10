@@ -7,7 +7,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Node.js-%3E%3D22.5-339933?logo=node.js&logoColor=white" alt="Node.js >= 22.5" />
   <img src="https://img.shields.io/badge/dependencies-0-blue" alt="Zero Dependencies" />
-  <img src="https://img.shields.io/badge/platform-Windows-0078D6?logo=windows&logoColor=white" alt="Windows" />
+  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS-0078D6?logo=apple&logoColor=white" alt="Windows | macOS" />
   <img src="https://img.shields.io/badge/patch-100%25%20reversible-brightgreen" alt="100% Reversible Patch" />
   <img src="https://img.shields.io/badge/license-MIT-lightgrey" alt="MIT License" />
 </p>
@@ -55,18 +55,22 @@ A sleek progress pill sits right next to your composer controls (or in the heade
 ## 🚀 Quick Install (1 command, works from any folder)
 
 ### Requirements
-- **T3 Code** installed on Windows.
-- **Node.js 22.5+** (check with `node -v`).
+- **T3 Code** installed on **Windows** or **macOS**.
+- **Node.js 22.5+** (check with `node -v`; on macOS: `brew install node`).
 
 ### Option 1 — One-Line Install (Recommended)
 
-Open **PowerShell** anywhere (no `cd` or `git` required) and paste:
-
+**Windows (PowerShell):**
 ```powershell
 irm https://raw.githubusercontent.com/virdur/t3code-context-window-plugin/main/scripts/bootstrap.ps1 | iex
 ```
 
-This automatically downloads the plugin to `%USERPROFILE%\.t3code-context-window-plugin`, closes T3 Code cleanly, creates a `server.asar.bak` backup, applies the patch, and installs the global **`t3ctx`** command into your user `PATH`.
+**macOS (Terminal — `zsh` / `bash`):**
+```bash
+curl -fsSL https://raw.githubusercontent.com/virdur/t3code-context-window-plugin/main/scripts/bootstrap.sh | bash
+```
+
+This automatically downloads the plugin to `~/.t3code-context-window-plugin`, closes T3 Code cleanly, creates a `.bak` backup of `server.asar` (Windows) or `app.asar` (macOS), applies the patch, and installs the global **`t3ctx`** command into your `PATH`.
 
 Then **reopen T3 Code** — the context window pill appears automatically in your chat composer 🎉
 
@@ -74,15 +78,20 @@ Then **reopen T3 Code** — the context window pill appears automatically in you
 <summary><b>Option 2 — Manual Install (Git / ZIP)</b></summary>
 
 1. Clone or download this repository and **`cd` into its folder**:
-   ```powershell
+   ```bash
    git clone https://github.com/virdur/t3code-context-window-plugin.git
    cd t3code-context-window-plugin
    ```
 
 2. Install the plugin (closes T3 Code automatically and registers `t3ctx`):
-   ```powershell
-   .\install.cmd -StopT3
-   ```
+   - **Windows (PowerShell):**
+     ```powershell
+     .\install.cmd -StopT3
+     ```
+   - **macOS (Terminal):**
+     ```bash
+     ./install.sh
+     ```
 
 3. Reopen T3 Code.
 
@@ -97,13 +106,13 @@ Then **reopen T3 Code** — the context window pill appears automatically in you
 - **Click the pill** to open or close the Context Inspector.
 - **Set Auto-Compact** — pick any preset (`100K`, `200K`, …) or enter a custom number (e.g. `175k` or `175000`) and click **Set**.
 - **Move the widget** — switch between **Composer**, **Header**, or **Floating** (draggable anywhere on screen; position is saved).
-- **Toggle visibility** — press **`Alt + Shift + C`**.
+- **Toggle visibility** — press **`Alt + Shift + C`** (Windows) or **`Option + Shift + C`** (macOS).
 
 ---
 
 ## 🔄 Managing, Updating & Uninstalling
 
-After installing, the global **`t3ctx`** command works from **any PowerShell or CMD window** (no `cd` needed — if you had a terminal open before installing, open a new window):
+After installing, the global **`t3ctx`** command works from **any terminal window** on both Windows and macOS (no `cd` needed — open a new terminal tab or run `source ~/.zshrc` on macOS):
 
 | Action | Command (from any folder) |
 |---|---|
@@ -111,10 +120,10 @@ After installing, the global **`t3ctx`** command works from **any PowerShell or 
 | Re-apply after a T3 Code update | `t3ctx reapply` |
 | Pull latest plugin updates & re-apply | `t3ctx update` |
 | **Cleanly uninstall (byte-for-byte restore)** | `t3ctx uninstall` |
-| Uninstall & also remove `t3ctx` from `PATH` | `t3ctx uninstall -RemoveCli` |
+| Uninstall & remove `t3ctx` from `PATH` | `t3ctx uninstall -RemoveCli` *(Win)* / `t3ctx uninstall --remove-cli` *(macOS)* |
 | Safe dry-run test (never touches live T3 Code) | `t3ctx dry-run` |
 
-<sub>Prefer local scripts? Run <code>.\status.cmd</code>, <code>.\reapply.cmd -StopT3</code>, or <code>.\uninstall.cmd -StopT3</code> from inside the plugin folder (after <code>cd</code> into it).</sub>
+<sub>Prefer local scripts? `cd` into the plugin folder and run `.\status.cmd` / `.\reapply.cmd -StopT3` / `.\uninstall.cmd -StopT3` (Windows) or `./status.sh` / `./reapply.sh` / `./uninstall.sh` (macOS).</sub>
 
 ---
 
@@ -126,8 +135,11 @@ Yes, it is 100% local and read-only. It never sends any network requests outside
 **Why does T3 Code need to be closed during install?**
 Windows locks `resources\server.asar` while `T3 Code (Beta).exe` is running. Passing `-StopT3` cleanly closes T3 Code before patching and creating `server.asar.bak`.
 
+**How does macOS support work?**
+On macOS, T3 Code bundles its local server inside `Contents/Resources/app.asar` (instead of a separate `server.asar`). The patcher automatically locates `/Applications/T3 Code (Beta).app` (or `T3 Code.app` / `~/Applications/...`), backs up `app.asar` (and `Info.plist` if `ElectronAsarIntegrity` is present), updates the integrity hash, and applies ad-hoc `codesign --force --deep --sign -` so Apple Silicon launches cleanly. It only asks for `sudo` if `/Applications` is not writable by your user. *(Note: macOS support is covered by automated `.app` / `Info.plist` / `bash` tests, but has not yet been tested on physical Mac hardware — issue reports and PRs are welcome!)*
+
 **What happens when T3 Code updates?**
-An app update replaces `server.asar` with the new version, so the plugin simply disappears without breaking anything. Run `t3ctx reapply` from any terminal to re-enable it.
+An app update replaces `server.asar` (Windows) or `app.asar` (macOS) with the new version, so the plugin simply disappears without breaking anything. Run `t3ctx reapply` from any terminal to re-enable it.
 
 **What if I delete the plugin folder without uninstalling first?**
 The `bin.mjs` hook is wrapped in a fail-safe `try / catch`, so T3 Code still boots normally. Still, running `t3ctx uninstall -RemoveCli` first is recommended to restore a clean `server.asar`.

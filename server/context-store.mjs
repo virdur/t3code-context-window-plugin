@@ -26,6 +26,10 @@ export function resolveDefaultStateDbPath() {
   if (envStateDir && envStateDir.trim()) {
     return path.join(envStateDir.trim(), "statev2.sqlite");
   }
+  const envT3Home = process.env.T3_HOME;
+  if (envT3Home && envT3Home.trim()) {
+    return path.join(envT3Home.trim(), "userdata", "statev2.sqlite");
+  }
   return path.join(os.homedir(), ".t3", "userdata", "statev2.sqlite");
 }
 

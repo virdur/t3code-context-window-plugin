@@ -7,7 +7,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Node.js-%3E%3D22.5-339933?logo=node.js&logoColor=white" alt="Node.js >= 22.5" />
   <img src="https://img.shields.io/badge/dependencies-0-blue" alt="Zero Dependencies" />
-  <img src="https://img.shields.io/badge/platform-Windows-0078D6?logo=windows&logoColor=white" alt="Windows" />
+  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS-0078D6?logo=apple&logoColor=white" alt="Windows | macOS" />
   <img src="https://img.shields.io/badge/patch-100%25%20reversible-brightgreen" alt="100% Reversible Patch" />
   <img src="https://img.shields.io/badge/license-MIT-lightgrey" alt="MIT License" />
 </p>
@@ -55,18 +55,22 @@
 ## 🚀 Установка за 1 команду (из любой папки)
 
 ### Что нужно заранее
-- Установленный **T3 Code** на Windows.
-- Установленный **Node.js 22.5+** (проверить можно командой `node -v` в терминале).
+- Установленный **T3 Code** на **Windows** или **macOS**.
+- Установленный **Node.js 22.5+** (проверить можно командой `node -v`; на macOS: `brew install node`).
 
-### Способ 1 — Одна команда в PowerShell (рекомендуется)
+### Способ 1 — Одна команда в терминале (рекомендуется)
 
-Откройте **PowerShell** в любой папке (никаких `cd` и даже `git` не нужно) и вставьте:
-
+**Windows (PowerShell):**
 ```powershell
 irm https://raw.githubusercontent.com/virdur/t3code-context-window-plugin/main/scripts/bootstrap.ps1 | iex
 ```
 
-Скрипт сам скачает плагин в `%USERPROFILE%\.t3code-context-window-plugin`, аккуратно закроет T3 Code, сохранит резервную копию `server.asar.bak`, установит патч и добавит глобальную команду **`t3ctx`** в `PATH`.
+**macOS (Terminal — `zsh` / `bash`):**
+```bash
+curl -fsSL https://raw.githubusercontent.com/virdur/t3code-context-window-plugin/main/scripts/bootstrap.sh | bash
+```
+
+Скрипт сам скачает плагин в `~/.t3code-context-window-plugin`, аккуратно закроет T3 Code, сохранит резервную копию `.bak` для `server.asar` (Windows) или `app.asar` (macOS), установит патч и добавит глобальную команду **`t3ctx`** в `PATH`.
 
 После этого **откройте T3 Code заново** — индикатор контекста сразу появится в окне чата 🎉
 
@@ -74,15 +78,20 @@ irm https://raw.githubusercontent.com/virdur/t3code-context-window-plugin/main/s
 <summary><b>Способ 2 — Ручная установка (через Git или ZIP)</b></summary>
 
 1. Скачайте репозиторий и **перейдите (`cd`) в его папку**:
-   ```powershell
+   ```bash
    git clone https://github.com/virdur/t3code-context-window-plugin.git
    cd t3code-context-window-plugin
    ```
 
 2. Установите плагин (скрипт сам закроет T3 Code и зарегистрирует глобальную команду `t3ctx`):
-   ```powershell
-   .\install.cmd -StopT3
-   ```
+   - **Windows (PowerShell):**
+     ```powershell
+     .\install.cmd -StopT3
+     ```
+   - **macOS (Terminal):**
+     ```bash
+     ./install.sh
+     ```
 
 3. Откройте T3 Code заново.
 
@@ -97,13 +106,13 @@ irm https://raw.githubusercontent.com/virdur/t3code-context-window-plugin/main/s
 - **Клик по пилюле** — открывает/закрывает инспектор.
 - **Настройка авто-компакта** — внутри инспектора нажмите на любой пресет (`100K`, `200K`…) или введите своё число (например `175k` или `175000`) и нажмите **«Задать»**.
 - **Смена места на экране** — выберите **Композер**, **Шапка** или **Плавающий** (в плавающем режиме пилюлю можно перетаскивать мышкой куда угодно).
-- **Быстро скрыть / вернуть** — горячая клавиша **`Alt + Shift + C`**.
+- **Быстро скрыть / вернуть** — горячая клавиша **`Alt + Shift + C`** (Windows) или **`Option + Shift + C`** (macOS).
 
 ---
 
 ## 🔄 Управление, обновление и удаление
 
-После установки глобальная команда **`t3ctx`** работает из **любой папки** без `cd` (если PowerShell был открыт до установки — просто откройте новое окно):
+После установки глобальная команда **`t3ctx`** работает из **любой папки** на Windows и macOS без `cd` (откройте новое окно терминала или выполните `source ~/.zshrc` на macOS):
 
 | Что нужно сделать | Команда (из любой папки) |
 |---|---|
@@ -111,10 +120,10 @@ irm https://raw.githubusercontent.com/virdur/t3code-context-window-plugin/main/s
 | Вернуть плагин после обновления T3 Code | `t3ctx reapply` |
 | Скачать обновления плагина и переустановить | `t3ctx update` |
 | **Полностью удалить и вернуть T3 Code как было** | `t3ctx uninstall` |
-| Удалить плагин и убрать команду `t3ctx` из `PATH` | `t3ctx uninstall -RemoveCli` |
+| Удалить плагин и убрать команду `t3ctx` из `PATH` | `t3ctx uninstall -RemoveCli` *(Win)* / `t3ctx uninstall --remove-cli` *(macOS)* |
 | Безопасная проверка без изменения T3 Code | `t3ctx dry-run` |
 
-<sub>Если хотите запускать скрипты вручную из папки плагина, сначала перейдите в неё через <code>cd</code>, а затем выполняйте <code>.\status.cmd</code>, <code>.\reapply.cmd -StopT3</code> или <code>.\uninstall.cmd -StopT3</code>.</sub>
+<sub>Если хотите запускать скрипты вручную из папки плагина, перейдите в неё через `cd` и выполните `.\status.cmd` / `.\reapply.cmd -StopT3` / `.\uninstall.cmd -StopT3` (Windows) или `./status.sh` / `./reapply.sh` / `./uninstall.sh` (macOS).</sub>
 
 ---
 
@@ -126,8 +135,11 @@ irm https://raw.githubusercontent.com/virdur/t3code-context-window-plugin/main/s
 **Почему нужно закрывать T3 Code во время установки?**
 Пока T3 Code запущен, Windows блокирует его файл `server.asar` от записи. Флаг `-StopT3` просто аккуратно закрывает T3 Code на 2 секунды, применяет патч и сохраняет бэкап.
 
+**Как работает установка на macOS?**
+На macOS сервер T3 Code упакован прямо внутрь `Contents/Resources/app.asar` (а не в отдельный `server.asar`). Патчер автоматически находит `/Applications/T3 Code (Beta).app` (или `T3 Code.app` / `~/Applications/...`), делает бэкап `app.asar` (и `Info.plist`, если в нём есть `ElectronAsarIntegrity`), обновляет хеш целостности и выполняет ad-hoc `codesign --force --deep --sign -` для запуска на Apple Silicon. `sudo` запрашивается только если у вашего пользователя нет прав на запись в `/Applications`. *(Примечание: поддержка macOS проверена автотестами на макете `.app` / `Info.plist` и `bash`, но на физическом Mac ещё не проверялась — будем рады фидбеку и PR!)*
+
 **Что будет, если T3 Code обновится?**
-Обновление перезапишет `server.asar` на новый, и плагин временно пропадёт — ничего не сломается. Чтобы вернуть его, просто напишите `t3ctx reapply` в любом терминале.
+Обновление перезапишет `server.asar` (Windows) или `app.asar` (macOS) на новый, и плагин временно пропадёт — ничего не сломается. Чтобы вернуть его, просто напишите `t3ctx reapply` в любом терминале.
 
 **Если я удалю папку плагина, T3 Code перестанет запускаться?**
 Нет! Загрузчик обёрнут в безопасный `try / catch`, поэтому T3 Code запустится в обычном режиме. Но правильнее сначала выполнить `t3ctx uninstall -RemoveCli`, чтобы вернуть чистый `server.asar`.

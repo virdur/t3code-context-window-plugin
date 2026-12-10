@@ -5,6 +5,8 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  computeAsarHeaderSha256,
+  getAsarNode,
   readAsarArchiveMeta,
   readAsarFile,
   repackAsarWithReplacements,
@@ -42,10 +44,235 @@ export function resolveDefaultPluginRoot() {
   return path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 }
 
-export function resolveDefaultServerAsarPath() {
+function asarContainsBackendEntry(asarPath) {
+  if (!fs.existsSync(asarPath)) return false;
+  try {
+    const meta = readAsarArchiveMeta(asarPath);
+    return Boolean(getAsarNode(meta.header, BIN_ENTRY_PATH));
+  } catch {
+    return false;
+  }
+}
+
+export function resolveMacServerAsarFromAppsDirs(
+  appsDirs = ["/Applications", path.join(os.homedir(), "Applications")],
+) {
+  const preferredBundleNames = [
+    "T3 Code (Beta).app",
+    "T3 Code.app",
+    "T3 Code (Alpha).app",
+  ];
+  const candidateBundles = [];
+  const seen = new Set();
+
+  for (const dir of appsDirs) {
+    if (!dir || !fs.existsSync(dir)) continue;
+    for (const name of preferredBundleNames) {
+      const full = path.join(dir, name);
+      const key = full.toLowerCase();
+      if (!seen.has(key) && fs.existsSync(full)) {
+        seen.add(key);
+        candidateBundles.push(full);
+      }
+    }
+    try {
+      for (const entry of fs.readdirSync(dir)) {
+        if (!/^T3\s*Code.*\.app$/i.test(entry)) continue;
+        const full = path.join(dir, entry);
+        const key = full.toLowerCase();
+        if (!seen.has(key)) {
+          seen.add(key);
+          candidateBundles.push(full);
+        }
+      }
+    } catch {}
+  }
+
+  for (const bundle of candidateBundles) {
+    const resDir = path.join(bundle, "Contents", "Resources");
+    // Prefer server.asar only if a build splits it; standard macOS T3 Code bundles server inside app.asar
+    const serverAsar = path.join(resDir, "server.asar");
+    if (asarContainsBackendEntry(serverAsar)) {
+      return serverAsar;
+    }
+    const appAsar = path.join(resDir, "app.asar");
+    if (asarContainsBackendEntry(appAsar)) {
+      return appAsar;
+    }
+  }
+
+  for (const bundle of candidateBundles) {
+    const appAsar = path.join(bundle, "Contents", "Resources", "app.asar");
+    if (fs.existsSync(appAsar)) return appAsar;
+  }
+
+  return path.join(
+    appsDirs[0] || "/Applications",
+    "T3 Code (Beta).app",
+    "Contents",
+    "Resources",
+    "app.asar",
+  );
+}
+
+export function resolveDefaultServerAsarPath(platform = process.platform) {
+  const envOverride = process.env.T3CODE_ASAR_PATH;
+  if (envOverride && envOverride.trim()) {
+    return path.resolve(envOverride.trim());
+  }
+
+  if (platform === "darwin") {
+    return resolveMacServerAsarFromAppsDirs();
+  }
+
+  if (platform === "linux") {
+    const linuxCandidates = [
+      "/opt/T3 Code (Beta)/resources/app.asar",
+      "/opt/T3 Code/resources/app.asar",
+      "/opt/t3code/resources/app.asar",
+    ];
+    for (const candidate of linuxCandidates) {
+      if (fs.existsSync(candidate)) return candidate;
+    }
+    return linuxCandidates[0];
+  }
+
   const localAppData =
     process.env.LOCALAPPDATA || path.join(os.homedir(), "AppData", "Local");
   return path.join(localAppData, "Programs", "t3code", "resources", "server.asar");
+}
+
+/**
+ * If `asarPath` resides inside a macOS `.app/Contents/Resources/*.asar` bundle,
+ * return bundle and Info.plist metadata; otherwise return `null`.
+ * @param {string} asarPath
+ */
+export function resolveMacAppBundle(asarPath) {
+  const resolved = path.resolve(asarPath);
+  const resourcesDir = path.dirname(resolved);
+  const contentsDir = path.dirname(resourcesDir);
+  const appBundlePath = path.dirname(contentsDir);
+  const asarFileName = path.basename(resolved);
+
+  if (
+    path.basename(resourcesDir).toLowerCase() !== "resources" ||
+    path.basename(contentsDir).toLowerCase() !== "contents" ||
+    !appBundlePath.toLowerCase().endsWith(".app")
+  ) {
+    return null;
+  }
+
+  const infoPlistPath = path.join(contentsDir, "Info.plist");
+  return {
+    appBundlePath,
+    contentsDir,
+    infoPlistPath,
+    infoPlistBackupPath: `${infoPlistPath}.t3plug.bak`,
+    relAsarKey: `Resources/${asarFileName}`,
+  };
+}
+
+/**
+ * Update the SHA-256 header hash inside an XML macOS `Info.plist`'s `ElectronAsarIntegrity` dictionary.
+ * Pure helper so it can be unit-tested on any OS.
+ * @param {string} plistXml
+ * @param {string} relAsarKey
+ * @param {string} newHash
+ */
+export function updateInfoPlistAsarHash(plistXml, relAsarKey, newHash) {
+  const integrityStart = plistXml.indexOf("<key>ElectronAsarIntegrity</key>");
+  if (integrityStart === -1) {
+    return { updated: false, xml: plistXml, previousHash: null };
+  }
+
+  const keyTag = `<key>${relAsarKey}</key>`;
+  const entryIdx = plistXml.indexOf(keyTag, integrityStart);
+  if (entryIdx === -1) {
+    return { updated: false, xml: plistXml, previousHash: null };
+  }
+
+  const dictStart = plistXml.indexOf("<dict>", entryIdx);
+  const dictEnd = plistXml.indexOf("</dict>", dictStart);
+  if (dictStart === -1 || dictEnd === -1) {
+    return { updated: false, xml: plistXml, previousHash: null };
+  }
+
+  const entryDict = plistXml.slice(dictStart, dictEnd);
+  const hashRe = /(<key>hash<\/key>\s*<string>)([^<]*)(<\/string>)/;
+  const match = entryDict.match(hashRe);
+  if (!match) {
+    return { updated: false, xml: plistXml, previousHash: null };
+  }
+
+  const previousHash = match[2];
+  const updatedDict = entryDict.replace(hashRe, `$1${newHash}$3`);
+  const nextXml = `${plistXml.slice(0, dictStart)}${updatedDict}${plistXml.slice(dictEnd)}`;
+  return { updated: true, xml: nextXml, previousHash };
+}
+
+function syncMacInfoPlistAsarIntegrity(bundle, asarPath) {
+  if (!bundle || !fs.existsSync(bundle.infoPlistPath)) {
+    return { updated: false, backedUp: false };
+  }
+
+  const rawBuf = fs.readFileSync(bundle.infoPlistPath);
+  const isBinaryPlist = rawBuf.subarray(0, 8).toString("ascii") === "bplist00";
+
+  let xmlText;
+  if (isBinaryPlist) {
+    if (process.platform !== "darwin") {
+      return { updated: false, backedUp: false };
+    }
+    xmlText = execFileSync("plutil", ["-convert", "xml1", "-o", "-", bundle.infoPlistPath], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+  } else {
+    xmlText = rawBuf.toString("utf8");
+  }
+
+  const newHeaderHash = computeAsarHeaderSha256(asarPath);
+  const result = updateInfoPlistAsarHash(xmlText, bundle.relAsarKey, newHeaderHash);
+  if (!result.updated) {
+    return { updated: false, backedUp: false };
+  }
+
+  let backedUp = false;
+  if (!fs.existsSync(bundle.infoPlistBackupPath)) {
+    fs.copyFileSync(bundle.infoPlistPath, bundle.infoPlistBackupPath);
+    backedUp = true;
+  }
+
+  const tmpPlist = `${bundle.infoPlistPath}.tmp-${process.pid}-${Date.now()}`;
+  fs.writeFileSync(tmpPlist, result.xml, "utf8");
+  fs.renameSync(tmpPlist, bundle.infoPlistPath);
+  return {
+    updated: true,
+    backedUp,
+    previousHash: result.previousHash,
+    newHeaderHash,
+  };
+}
+
+function restoreMacInfoPlistBackup(bundle) {
+  if (!bundle || !fs.existsSync(bundle.infoPlistBackupPath)) {
+    return false;
+  }
+  const tmpRestore = `${bundle.infoPlistPath}.restore-${process.pid}-${Date.now()}`;
+  fs.copyFileSync(bundle.infoPlistBackupPath, tmpRestore);
+  fs.renameSync(tmpRestore, bundle.infoPlistPath);
+  fs.rmSync(bundle.infoPlistBackupPath, { force: true });
+  return true;
+}
+
+function adHocSignMacAppBundle(bundle, noCodesign = false) {
+  if (process.platform !== "darwin" || noCodesign || !bundle) {
+    return { signed: false };
+  }
+  execFileSync("codesign", ["--force", "--deep", "--sign", "-", bundle.appBundlePath], {
+    stdio: "pipe",
+  });
+  return { signed: true, appBundlePath: bundle.appBundlePath };
 }
 
 export function computeFileSha256(filePath) {
@@ -64,17 +291,42 @@ export function computeFileSha256(filePath) {
 }
 
 export function isT3CodeRunning() {
-  if (process.platform !== "win32") return false;
-  try {
-    const out = execFileSync(
-      "tasklist",
-      ["/FI", "IMAGENAME eq T3 Code (Beta).exe", "/FO", "CSV", "/NH"],
-      { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
-    );
-    return /T3 Code/i.test(out);
-  } catch {
-    return false;
+  if (process.platform === "win32") {
+    try {
+      const out = execFileSync(
+        "tasklist",
+        ["/FI", "IMAGENAME eq T3 Code (Beta).exe", "/FO", "CSV", "/NH"],
+        { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
+      );
+      return /T3 Code/i.test(out);
+    } catch {
+      return false;
+    }
   }
+
+  if (process.platform === "darwin") {
+    try {
+      execFileSync("pgrep", ["-f", "T3 Code.*\\.app/Contents/MacOS/"], {
+        stdio: ["ignore", "ignore", "ignore"],
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  if (process.platform === "linux") {
+    try {
+      execFileSync("pgrep", ["-f", "T3 Code|t3code"], {
+        stdio: ["ignore", "ignore", "ignore"],
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  return false;
 }
 
 function escapeRegExp(str) {
@@ -192,9 +444,11 @@ function isLiveInstalledAsar(asarPath) {
 
 function assertSafeToModify(asarPath, allowRunning = false) {
   if (!allowRunning && isLiveInstalledAsar(asarPath) && isT3CodeRunning()) {
-    throw new Error(
-      "T3 Code (Beta).exe сейчас запущен и удерживает server.asar. Закройте T3 Code и повторите команду (или используйте .\\install.ps1 -StopT3 / .\\uninstall.ps1 -StopT3).",
-    );
+    const hint =
+      process.platform === "win32"
+        ? "Close T3 Code and retry (or run: t3ctx reapply / .\\install.cmd -StopT3)."
+        : "Quit T3 Code and retry (or run: t3ctx reapply / ./install.sh --stop-t3).";
+    throw new Error(`T3 Code is currently running and holding ${path.basename(asarPath)}. ${hint}`);
   }
 }
 
@@ -260,6 +514,7 @@ export function installPatch(options = {}) {
   const pluginRoot = path.resolve(options.pluginRoot || resolveDefaultPluginRoot());
   const force = Boolean(options.force);
   const allowRunning = Boolean(options.allowRunning);
+  const noCodesign = Boolean(options.noCodesign);
 
   if (!fs.existsSync(asarPath)) {
     throw new Error(`server.asar not found: ${asarPath}`);
@@ -344,6 +599,10 @@ export function installPatch(options = {}) {
   verifyAsarIntegrity(asarPath, Object.keys(replacements));
   const patchedSha256 = computeFileSha256(asarPath);
 
+  const macBundle = resolveMacAppBundle(asarPath);
+  const plistRes = syncMacInfoPlistAsarIntegrity(macBundle, asarPath);
+  const codesignRes = adHocSignMacAppBundle(macBundle, noCodesign);
+
   writePatchMeta(asarPath, {
     version: "1.0.0",
     pluginRoot,
@@ -352,6 +611,8 @@ export function installPatch(options = {}) {
     patchedSha256,
     unpackedFiles: repackResult.stats.unpackedFiles,
     totalFiles: repackResult.stats.files,
+    macInfoPlistUpdated: plistRes.updated,
+    codesignedAdhoc: codesignRes.signed,
   });
 
   return {
@@ -360,16 +621,19 @@ export function installPatch(options = {}) {
     backupPath,
     originalSha256,
     patchedSha256,
+    macInfoPlistUpdated: plistRes.updated,
+    codesignedAdhoc: codesignRes.signed,
     stats: repackResult.stats,
   };
 }
 
 /**
- * Cleanly restore original server.asar from server.asar.bak and remove patch metadata.
+ * Cleanly restore original ASAR archive from .bak and remove patch metadata.
  */
 export function uninstallPatch(options = {}) {
   const asarPath = path.resolve(options.asarPath || resolveDefaultServerAsarPath());
   const allowRunning = Boolean(options.allowRunning);
+  const noCodesign = Boolean(options.noCodesign);
   const backupPath = getBackupPath(asarPath);
   const metaPath = getMetaPath(asarPath);
 
@@ -399,10 +663,19 @@ export function uninstallPatch(options = {}) {
     fs.rmSync(metaPath, { force: true });
   }
 
+  const macBundle = resolveMacAppBundle(asarPath);
+  const macInfoPlistRestored = restoreMacInfoPlistBackup(macBundle);
+  const codesignRes =
+    meta?.codesignedAdhoc && !noCodesign
+      ? adHocSignMacAppBundle(macBundle, false)
+      : { signed: false };
+
   return {
     action: "uninstalled",
     asarPath,
     restoredSha256: computeFileSha256(asarPath),
+    macInfoPlistRestored,
+    codesignedAdhoc: codesignRes.signed,
   };
 }
 
@@ -525,6 +798,7 @@ function parseCliArgs(argv) {
     pluginRoot: null,
     force: false,
     allowRunning: false,
+    noCodesign: false,
     json: false,
   };
   for (let i = 3; i < argv.length; i += 1) {
@@ -537,6 +811,8 @@ function parseCliArgs(argv) {
       args.force = true;
     } else if (a === "--allow-running") {
       args.allowRunning = true;
+    } else if (a === "--no-codesign") {
+      args.noCodesign = true;
     } else if (a === "--json") {
       args.json = true;
     }
